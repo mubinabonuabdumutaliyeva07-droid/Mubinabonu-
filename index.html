@@ -39,6 +39,8 @@ input{font:inherit;font-size:16px;padding:12px 14px;border-radius:14px;border:2p
 .row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
 .key{background:var(--y);color:#2e2200;border-radius:7px;padding:0 6px;font-weight:800}
 .mut{color:var(--mut)}
+.ipa2{font-family:Nunito,system-ui,sans-serif;font-size:15px;font-weight:700;color:var(--mut);white-space:nowrap}
+.qipa{font-size:15px;font-weight:700;color:var(--mut);margin:-2px 0 4px;letter-spacing:.2px}
 main{max-width:1100px;margin:0 auto;padding:16px max(2.5vw,10px) 40px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -192,7 +194,7 @@ details summary{cursor:pointer;font-weight:800;color:var(--pri);padding:6px 0}
 .fc .in{position:relative;width:100%;height:100%;transition:transform .6s;transform-style:preserve-3d}
 .fc.flip .in{transform:rotateY(180deg)}
 .fc .face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border-radius:26px;background:var(--card);box-shadow:0 14px 34px rgba(6,50,28,.2);display:flex;flex-direction:column;align-items:center;padding:18px;text-align:center;overflow:hidden}
-.fc .back{transform:rotateY(180deg);justify-content:safe center;gap:8px;border-top:8px solid var(--y);overflow-y:auto}
+.fc .back{transform:rotateY(180deg);justify-content:center;justify-content:safe center;gap:8px;border-top:8px solid var(--y);overflow-y:auto}
 @media(max-width:520px){.fc{height:clamp(420px,72vh,540px)}.fc .face{padding:14px}.fex{font-size:16px;padding:10px}.fdef{font-size:14px}.cnav{grid-template-columns:auto 1fr 1fr 1.3fr}.cnav button{font-size:14px;padding:6px 8px}}
 .fc .front{border-top:8px solid var(--pri)}
 .stage{position:relative;width:100%;flex:1;min-height:140px;border-radius:18px;background:radial-gradient(circle at 50% 42%,#ffffff,#e6f5ec 60%,#cfe9da);overflow:hidden}
@@ -459,14 +461,18 @@ function say(t,slow){try{speechSynthesis.cancel();const u=new SpeechSynthesisUtt
 const AUD={cache:{},el:null};
 let AIDX=null;const aidx=()=>AIDX||(AIDX=fetch('aud/index.json').then(r=>{if(!r.ok)throw 0;return r.json()}).catch(e=>{AIDX=null;throw e}));
 function pack(u){if(AUD.cache[u])return AUD.cache[u];const p=Promise.all([aidx(),fetch('aud/u'+String(u).padStart(3,'0')+'.mp3').then(r=>{if(!r.ok)throw new Error('pack');return r.arrayBuffer()})]).then(([ix,b])=>({b,head:ix[u]||{},base:0}));AUD.cache[u]=p;p.catch(()=>{delete AUD.cache[u]});return p}
-async function playBlob(blob,slow){const a=AUD.el||(AUD.el=new Audio());try{a.pause()}catch(e){}if(a._u)URL.revokeObjectURL(a._u);a._u=URL.createObjectURL(blob);a.src=a._u;a.preservesPitch=true;a.playbackRate=slow?0.72:1;await a.play()}
+/* iOS/Safari: birinchi bosishda audio elementni "ochib" qo'yamiz, keyingi ovozlar tarmoq kutilgandan keyin ham chalinadi */
+(function(){let done=false;function unlock(){if(done)return;done=true;try{const a=AUD.el||(AUD.el=new Audio());a.muted=true;a.src='data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAESsAACJWAAACABAAZGF0YQAAAAA=';const p=a.play();const fin=()=>{try{a.pause();a.muted=false;a.removeAttribute('src')}catch(e){}};p&&p.then?p.then(fin,fin):fin()}catch(e){}try{if(typeof ac==='function')ac()}catch(e){}}
+['pointerdown','touchstart','click','keydown'].forEach(ev=>document.addEventListener(ev,unlock,{capture:true,passive:true}))})();
+async function playBlob(blob,slow){const a=AUD.el||(AUD.el=new Audio());try{a.pause()}catch(e){}if(a._u)URL.revokeObjectURL(a._u);a._u=URL.createObjectURL(blob);a.src=a._u;a.preservesPitch=true;a.webkitPreservesPitch=true;a.playbackRate=slow?0.72:1;await a.play()}
 async function playKey(i,kind,slow){try{const P=await pack(i/UNIT|0);const e=P.head[kind+i];if(!e)return false;await playBlob(new Blob([new Uint8Array(P.b,P.base+e[0],e[1])],{type:'audio/mpeg'}),slow);return true}catch(e){return false}}
 function sayW(i,slow){playKey(i,'w',slow).then(ok=>{if(!ok)say(W[i][0],slow)})}
 function sayS(i,slow){playKey(i,'s',slow).then(ok=>{if(!ok&&W[i][9])say(W[i][9],slow)})}
 async function sayStory(u){try{const r=await fetch('aud/story'+u+'.mp3');if(!r.ok)throw 0;await playBlob(await r.blob())}catch(e){say(STORIES[u].x.replace(/\[\[([^\]|]+)(\|[^\]]+)?\]\]/g,'$1'))}}
 
 /* helpers */
-const w=i=>({i,en:W[i][0],tr:W[i][1],uz:W[i][2],k:W[i][3],st:W[i][4],e:W[i][5],sc:W[i][6],fx:W[i][7],df:W[i][8]||'',ex:W[i][9]||''});
+const ipaS=x=>(x.ip?'/'+x.ip+'/':'')+(x.tr?(x.ip?'  ':'')+'['+x.tr+']':'');
+const w=i=>({i,en:W[i][0],tr:W[i][1],uz:W[i][2],k:W[i][3],st:W[i][4],e:W[i][5],sc:W[i][6],fx:W[i][7],ip:W[i][10]||'',df:W[i][8]||'',ex:W[i][9]||''});
 const wk=i=>W[i][0].toLowerCase();
 const rec=i=>S.srs[wk(i)];
 const lv=i=>rec(i)?.lv||0;
@@ -556,8 +562,8 @@ let cq=[],cur=null,cDone=new Set(),batch=[],flipped=false,cHist=[];
 function showCards(){view('cards');setStep('cards');if(!cq.length||cq.unit!==S.unit){cq=unitIdx(S.unit).filter(i=>!(rec(i)&&rec(i).lv));if(!cq.length)cq=unitIdx(S.unit);cq.unit=S.unit;cDone=new Set(unitIdx(S.unit).filter(i=>rec(i)&&rec(i).lv));batch=[]}nextCard()}
 function nextCard(back){const ui=unitIdx(S.unit);flipped=false;$('fc').classList.remove('flip');$('cMnemo').classList.add('hide');$('cOwn').classList.add('hide');if(!back&&cur&&cur.i!==cq[0]&&ui.includes(cur.i))cHist.push(cur.i);if(cHist.length>40)cHist.shift();
  if(!cq.length){cq=ui.slice();cq.unit=S.unit}
- cur=w(cq[0]);const x=cur;scene($('cStage'),x);$('cWord').textContent=x.en;$('cTr').textContent=x.tr?'['+x.tr+']':'';
- $('cEmo2').textContent=x.e||'🎬';$('cWord2').textContent=x.en+(x.tr?'  ['+x.tr+']':'');$('cOwnW').textContent='“'+x.en+'”';const ro=rec(x.i);$('cOwnIn').value=ro&&ro.own?ro.own:'';$('cOwnFb').textContent=ro&&ro.own?'✅ Bu so\'z bilan gap yozgansiz.':'';$('cOwnFb').className='ok';$('cPrev').disabled=!cHist.length;$('cUz').textContent=x.uz;$('cDef').textContent=x.df?'📖 '+x.df:'';$('cEx').innerHTML=markEx(x);
+ cur=w(cq[0]);const x=cur;scene($('cStage'),x);$('cWord').textContent=x.en;$('cTr').textContent=ipaS(x);
+ $('cEmo2').textContent=x.e||'🎬';$('cWord2').innerHTML=esc(x.en)+' <span class="ipa2">'+esc(ipaS(x))+'</span>';$('cOwnW').textContent='“'+x.en+'”';const ro=rec(x.i);$('cOwnIn').value=ro&&ro.own?ro.own:'';$('cOwnFb').textContent=ro&&ro.own?'✅ Bu so\'z bilan gap yozgansiz.':'';$('cOwnFb').className='ok';$('cPrev').disabled=!cHist.length;$('cUz').textContent=x.uz;$('cDef').textContent=x.df?'📖 '+x.df:'';$('cEx').innerHTML=markEx(x);
  const sc=scList(x);$('cSc').textContent=[x.e,...sc].filter(Boolean).slice(0,5).join(' ');
  $('cStory').innerHTML=(x.k?'🔑 Kalit so\'z: <span class="key">'+esc(x.k)+'</span><br>':'')+hl(x.st||'Bu so\'z o\'zbekchada ham deyarli shunday: '+x.uz,x.k);
  $('cFormula').innerHTML='<span>🔊 '+esc(x.en)+'</span>≈<span>🔑 '+esc(x.k||x.en)+'</span>→<span>'+esc((x.e||'')+' '+x.uz)+'</span>';
@@ -614,7 +620,7 @@ const isTest=()=>G.o.mode==='test'||G.o.mode==='final';
 function nextQ(){clearInterval(clk);$('gStreak').textContent='🔥 '+G.streak;$('gProg').textContent=G.n+'/'+G.total;$('gBar').style.width=(G.n/G.total*100)+'%';
  if(!G.q.length)return endGame();
  const c=G.q[0],x=w(c.i);let h='';const tag=t=>'<span class="qtag '+(t==='r'?'r">📖 READING':t==='l'?'l">🎧 LISTENING':t==='w'?'w">✍️ YOZMA (faol)':'p">🎮 MASHQ')+'</span>'+(c.old?' <span class="qtag p">⭐ eski so\'z</span>':'');
- if(c.t==='en2uz')h='<div class="qbox">'+tag(isTest()?'r':'p')+'<div class="qemo">'+esc(x.e)+'</div><div class="qtext">'+esc(x.en)+'</div><p class="qsub">Tarjimasini top</p></div>'+tiles(c.i,2);
+ if(c.t==='en2uz')h='<div class="qbox">'+tag(isTest()?'r':'p')+'<div class="qemo">'+esc(x.e)+'</div><div class="qtext">'+esc(x.en)+'</div><div class="qipa">'+esc(x.ip?'/'+x.ip+'/':'')+'</div><p class="qsub">Tarjimasini top</p></div>'+tiles(c.i,2);
  if(c.t==='uz2en')h='<div class="qbox">'+tag('p')+'<div class="qemo">'+esc(x.e)+'</div><div class="qtext">'+esc(x.uz)+'</div><p class="qsub">Inglizchasini top</p></div>'+tiles(c.i,0);
  if(c.t==='listen')h='<div class="qbox">'+tag('p')+'<br><button class="btn sun" id="gPlay" style="font-size:22px;padding:16px 28px;margin-top:10px">🔊 Tingla</button><p class="qsub">Qaysi so\'zni eshitding?</p></div>'+tiles(c.i,0);
  if(c.t==='key')h='<div class="qbox">'+tag('p')+'<div class="qemo">'+esc(x.e)+'</div><p style="font-size:18px;max-width:640px;margin:8px auto">🔑 <span class="key">'+esc(x.k)+'</span> — '+hl(x.st,x.k)+'</p><p class="qsub">Bu obraz qaysi so\'zniki?</p></div>'+tiles(c.i,0);
@@ -640,10 +646,10 @@ function answer(ok,timeout){if(G.lock)return;G.lock=true;clearInterval(clk);cons
  const extra=(c.t==='cloze'||c.t==='lisS'||c.t==='clozeT')?'<br>✍️ '+markEx(x):'';
  if(ok){const sec=(Date.now()-G.t0)/1000;const speed=isTest()?5:c.t==='spell'?5:Math.max(0,Math.round(10-sec));
   if(first){session.first++;G.firstRight++;grade(c.i,true,isTest())}G.right++;G.n++;G.streak++;const gain=10+speed+Math.min(G.streak,10);coins(gain);sfx('ok');setTimeout(()=>wsfx(x),180);
-  $('gFb').className='fb ok';$('gFb').innerHTML='✅ To\'g\'ri! +'+gain+' 🪙 &nbsp; '+esc(x.e+' '+x.en+' — '+x.uz)+extra;if(c.t!=='lisS')sayW(x.i);
+  $('gFb').className='fb ok';$('gFb').innerHTML='✅ To\'g\'ri! +'+gain+' 🪙 &nbsp; '+esc(x.e+' '+x.en)+(x.ip?' <small class="mut">/'+esc(x.ip)+'/</small>':'')+' — '+esc(x.uz)+extra;if(c.t!=='lisS')sayW(x.i);
   setTimeout(()=>{if(G.streak%5===0&&G.streak&&!isTest())chest();else nextQ()},extra?2200:1300)}
  else{G.miss.add(c.i+c.t);grade(c.i,false);G.streak=0;sfx('no');$('gBody').querySelector('.qbox').classList.add('shake');$('gFb').className='fb no';
-  $('gFb').innerHTML=(timeout?'⏰ Vaqt tugadi! ':'❌ ')+'To\'g\'ri javob: <b>'+esc(x.en)+'</b> — '+esc(x.uz)+extra+'<br>🔑 '+(x.k?'<span class="key">'+esc(x.k)+'</span> — ':'')+hl(x.st,x.k)+'<div class="row" style="margin-top:8px"><button class="btn go" id="gNext">Davom ✓</button></div>';
+  $('gFb').innerHTML=(timeout?'⏰ Vaqt tugadi! ':'❌ ')+'To\'g\'ri javob: <b>'+esc(x.en)+'</b>'+(x.ip?' <small class="mut">/'+esc(x.ip)+'/</small>':'')+' — '+esc(x.uz)+extra+'<br>🔑 '+(x.k?'<span class="key">'+esc(x.k)+'</span> — ':'')+hl(x.st,x.k)+'<div class="row" style="margin-top:8px"><button class="btn go" id="gNext">Davom ✓</button></div>';
   if(isTest())G.n++;else G.q.splice(Math.min(3,G.q.length),0,c);$('gNext').onclick=nextQ;$('gNext').focus()}}
 function chest(){const prizes=shuffle([{e:'💎',t:'Olmos! +50',f:()=>coins(50)},{e:'💰',t:'Xazina! +25',f:()=>coins(25)},{e:'✨',t:'Tangalar ×2!',f:()=>coins(Math.min(S.coins,200))}]);
  const d=document.createElement('div');d.className='chests';d.innerHTML='<div><h2 style="color:var(--pri)">🔥 5 ta ketma-ket to\'g\'ri!</h2><p style="font-weight:700">Bitta sandiqni tanla</p><div class="three">'+prizes.map((p,j)=>'<button data-j="'+j+'" aria-label="Sandiq '+(j+1)+'">🎁</button>').join('')+'</div></div>';document.body.appendChild(d);
@@ -683,7 +689,7 @@ function renderStory(u){const st=STORIES[u];$('gMode').textContent='📘 Reading
   if(done===st.q.length)$('stScore').textContent='Natija: '+sc+'/'+st.q.length+(sc===st.q.length?' 🌟 A\'lo!':' — dalil gaplarni qayta o\'qing.')}}
 
 /* word list */
-function renderWords(){$('wBody').innerHTML=unitIdx(S.unit).map(i=>{const x=w(i),r=rec(i),l=r?.lv||0;const stt=!l?'—':r.act?'⚡ aktiv':isMast(r)?'✅ o\'zlashtirilgan':'📖 o\'rganilmoqda';return '<tr><td data-l=""><button class="btn ghost" data-i="'+i+'" style="min-height:36px;padding:4px 10px" aria-label="Talaffuz">🔊</button></td><td data-l="So\'z"><b>'+esc((x.e||'')+' '+x.en)+'</b><br><small class="mut">['+esc(x.tr)+']</small></td><td data-l="Tarjima">'+esc(x.uz)+'</td><td data-l="Misol"><small>'+markEx(x)+(r&&r.own?'<br>💬 <b>'+esc(r.own)+'</b>':'')+'</small></td><td data-l="Holat"><span class="lv">'+stt+'</span><br><small class="mut">daraja '+l+'/7</small></td></tr>'}).join('')}
+function renderWords(){$('wBody').innerHTML=unitIdx(S.unit).map(i=>{const x=w(i),r=rec(i),l=r?.lv||0;const stt=!l?'—':r.act?'⚡ aktiv':isMast(r)?'✅ o\'zlashtirilgan':'📖 o\'rganilmoqda';return '<tr><td data-l=""><button class="btn ghost" data-i="'+i+'" style="min-height:36px;padding:4px 10px" aria-label="Talaffuz">🔊</button></td><td data-l="So\'z"><b>'+esc((x.e||'')+' '+x.en)+'</b><br><small class="mut">'+esc(ipaS(x))+'</small></td><td data-l="Tarjima">'+esc(x.uz)+'</td><td data-l="Misol"><small>'+markEx(x)+(r&&r.own?'<br>💬 <b>'+esc(r.own)+'</b>':'')+'</small></td><td data-l="Holat"><span class="lv">'+stt+'</span><br><small class="mut">daraja '+l+'/7</small></td></tr>'}).join('')}
 $('wBody').onclick=e=>{const b=e.target.closest('[data-i]');if(b)sayW(+b.dataset.i)};
 
 /* backup: export / import progress */
